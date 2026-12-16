@@ -152,7 +152,7 @@ class Notation {
         );
         const isNotatedDrum = notatedDrums.length > 0;
 
-        this._notationStaging[turtle].push([
+        const entry = [
             note,
             obj[0],
             obj[1],
@@ -161,7 +161,8 @@ class Notation {
             insideChord,
             !continues && tur.singer.staccato.length > 0 && last(tur.singer.staccato) > 0,
             isNotatedDrum ? notatedDrums : null
-        ]);
+        ];
+        this._notationStaging[turtle].push(entry);
 
         // If an identifiable drum is specified, add the drum.
         // Otherwise (no drum, or noise), add a rest to the drum line.
@@ -196,6 +197,10 @@ class Notation {
                     if (typeof markup === "number") {
                         // Hertz block
                         this._notationMarkup(turtle, toFixed2(markup), false);
+                    } else if (typeof markup.lyric === "string") {
+                        // Keep verses on the note, separate from text directions.
+                        if (!entry[8]) entry[8] = [];
+                        entry[8].push(markup.lyric);
                     } else if (markup.length > 0) {
                         // Print block
                         this._notationMarkup(turtle, markup, true);
