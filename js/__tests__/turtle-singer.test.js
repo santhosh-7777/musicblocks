@@ -2743,6 +2743,112 @@ describe("processNote — nested tie note pairing and duration semantics (MB-010
         expect(activityMock.logo.synth.trigger.mock.calls[1][6]).toBe(true);
     });
 
+    test.each([
+        ["first note", "C", true, false],
+        ["second note", "C", false, true],
+        ["both notes", "C", true, true]
+    ])("MusicXML preserves tied lyrics: %s", (_, pitch, first, second) => {
+        const Notation = require("../notation");
+        const saveMxmlOutput = require("../mxml");
+        const utils = require("../utils/musicutils");
+
+        const previousDuration = global.durationToNoteValue;
+        const previousFrequency = global.frequencyToPitch;
+
+        global.durationToNoteValue = utils.durationToNoteValue;
+        global.frequencyToPitch = utils.frequencyToPitch;
+
+        try {
+            const notation = new Notation(activityMock);
+            notation.notationStaging = { 0: [] };
+            notation.notationDrumStaging = { 0: [] };
+
+            activityMock.logo.notation = notation;
+            activityMock.logo.runningMxml = true;
+            activityMock.logo.notationMIDI = jest.fn();
+
+            activityMock.logo.updateNotation = jest.fn(
+                (note, duration, turtle, chord, drum, split, continues, owner) =>
+                    notation.doUpdateNotation(note, duration, turtle, chord, drum, continues, owner)
+            );
+
+            singer.suppressOutput = true;
+
+            Singer.RhythmActions.doTie(0, "outerTie");
+
+            seedNoteBlock(singer, "note1", "C", 4, 4);
+            singer.inNoteBlock = ["note1"];
+
+            if (first) {
+                notation.queueLyric(0, "note1", {
+                    number: "1",
+                    syllabic: "single",
+                    text: "FirstWord"
+                });
+            }
+
+            Singer.processNote(activityMock, 4, false, "note1", 0, jest.fn());
+
+            console.log(
+                "AFTER FIRST",
+                JSON.stringify({
+                    staging: notation.notationStaging[0],
+                    pending: Array.from(notation._pendingLyrics, ([k, v]) => [k, Array.from(v)]),
+                    carry: singer.tieCarryOver,
+                    owner: singer.tieNoteExtras[0]
+                })
+            );
+
+            if (pitch !== null) {
+                seedNoteBlock(singer, "note2", pitch, 4, 4);
+                singer.inNoteBlock = ["note2"];
+
+                if (second) {
+                    notation.queueLyric(0, "note2", {
+                        number: "2",
+                        syllabic: "single",
+                        text: "SecondWord"
+                    });
+                }
+
+                Singer.processNote(activityMock, 4, false, "note2", 0, jest.fn());
+            }
+            console.log(
+                "BEFORE EXIT",
+                JSON.stringify({
+                    staging: notation.notationStaging[0],
+                    pending: Array.from(notation._pendingLyrics, ([k, v]) => [k, Array.from(v)]),
+                    carry: singer.tieCarryOver,
+                    owner: singer.tieNoteExtras[0],
+                    active: singer.inNoteBlock
+                })
+            );
+
+            const exit = activityMock.logo.setTurtleListener.mock.calls[0][2];
+            exit();
+
+            console.log(
+                "AFTER EXIT",
+                JSON.stringify({
+                    staging: notation.notationStaging[0],
+                    pending: Array.from(notation._pendingLyrics, ([k, v]) => [k, Array.from(v)]),
+                    calls: activityMock.logo.updateNotation.mock.calls
+                })
+            );
+
+            const output = saveMxmlOutput(activityMock.logo);
+
+            expect((output.match(/FirstWord/g) || []).length).toBe(first ? 1 : 0);
+
+            expect((output.match(/SecondWord/g) || []).length).toBe(second ? 1 : 0);
+
+            expect(notation._pendingLyrics.size).toBe(0);
+        } finally {
+            global.durationToNoteValue = previousDuration;
+            global.frequencyToPitch = previousFrequency;
+        }
+    });
+
     test("a tie spanning a tempo change schedules one sound with both tempo durations", () => {
         Singer.RhythmActions.doTie(0, "outerTie");
         seedNoteBlock(singer, "note1", "C", 4, 4);
