@@ -1342,12 +1342,24 @@ describe("frequencyToPitch", () => {
         expect(frequencyToPitch(hz, temperament)).toEqual(["A", 4, 0]);
     });
 
+    it("preserves the standard meantone cutoff and cents", () => {
+        expect(frequencyToPitch(16700, "1/4 comma meantone")).toEqual(["C", 10, -14.8]);
+    });
+
+    it.each([1.02, 1.05])("does not clamp compressed non-EDO A notes at ratio %s", octaveRatio => {
+        const temperament = { ...getTemperament("just intonation"), octaveRatio };
+        for (const octave of [4, 10]) {
+            const hz = pitchToFrequency("A", octave, 0, "C", temperament);
+            expect(frequencyToPitch(hz, temperament)).toEqual(["A", octave, 0]);
+        }
+    });
+
     it("terminates for a non-EDO octave ratio close to one", () => {
         const temperament = {
             ...getTemperament("just intonation"),
             octaveRatio: 1 + Number.EPSILON
         };
-        const result = frequencyToPitch(27.5, temperament);
+        const result = frequencyToPitch(27.5 * 1.01, temperament);
         expect(result).toHaveLength(3);
         expect(Number.isFinite(result[1])).toBe(true);
         expect(Number.isFinite(result[2])).toBe(true);

@@ -129,7 +129,7 @@ var frequencyToPitch = (hz, temperament) => {
     }
 
     let upperBound =
-        powerBase === 2 && currentEDO === 12
+        powerBase === 2 && (currentEDO === 12 || (t && !t.isEDO))
             ? C10
             : A0 * Math.pow(powerBase, 10 - aIndex / currentEDO);
     if (powerBase !== 2 && t && !t.isEDO && t.noteLabels && t.ratios) {
@@ -137,7 +137,7 @@ var frequencyToPitch = (hz, temperament) => {
         const cRatio = t.ratios[t.noteLabels.indexOf("C")];
         const tableBound = (A0 / aRatio) * cRatio * Math.pow(powerBase, 10);
         if (Number.isFinite(tableBound) && tableBound > 0) {
-            upperBound = tableBound;
+            upperBound = tableBound < A0 ? Infinity : tableBound;
         }
     }
     if (hz > upperBound) {
