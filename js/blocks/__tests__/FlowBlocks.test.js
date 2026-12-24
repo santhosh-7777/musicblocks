@@ -238,6 +238,18 @@ describe("FlowBlocks integration", () => {
         expect(activity.turtles.ithTurtle(0).singer.backward).toHaveLength(0);
     });
 
+    test("Backward does not register the same activation twice at one exit", () => {
+        const tur = activity.turtles.ithTurtle(0);
+        activity.blocks.blockList[10] = { connections: [null, 5, 11] };
+        logo.setDispatchBlock.mockImplementation((blk, turtle, name) => {
+            (tur.endOfClampSignals[11] ??= []).push(name);
+        });
+        getBlock("backward").flow([5], logo, 0, 10);
+        getBlock("backward").flow([5], logo, 0, 10);
+        expect(tur.endOfClampSignals[11]).toHaveLength(2);
+        expect(new Set(tur.endOfClampSignals[11]).size).toBe(2);
+    });
+
     test("DuplicateBlock handles invalid, stopping, and normal flow paths", () => {
         const block = getBlock("duplicatenotes");
         const blk = 0;

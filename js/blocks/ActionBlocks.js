@@ -453,7 +453,7 @@ function setupActionBlocks(activity) {
                     const actionBlk = activity.blocks.findTopBlock(logo.actions[name]);
                     tur.singer.backward.push(actionBlk);
 
-                    const listenerName = "_backward_action_" + turtle + "_" + blk;
+                    const listenerName = logo.constructListenerName("backward_action", blk, turtle);
                     logo.setDispatchBlock(blk, turtle, listenerName);
 
                     const nextBlock = activity.blocks.blockList[actionBlk].connections[2];
@@ -462,7 +462,9 @@ function setupActionBlocks(activity) {
                         tur.singer.backward.pop();
                     } else {
                         if (nextBlock in tur.endOfClampSignals) {
-                            tur.endOfClampSignals[nextBlock].push(listenerName);
+                            if (!tur.endOfClampSignals[nextBlock].includes(listenerName)) {
+                                tur.endOfClampSignals[nextBlock].push(listenerName);
+                            }
                         } else {
                             tur.endOfClampSignals[nextBlock] = [listenerName];
                         }
@@ -1461,7 +1463,7 @@ function setupActionBlocks(activity) {
                 const actionBlk = activity.blocks.findTopBlock(logo.actions[name]);
                 tur.singer.backward.push(actionBlk);
 
-                const listenerName = "_backward_action_" + turtle + "_" + blk;
+                const listenerName = logo.constructListenerName("backward_action", blk, turtle);
                 logo.setDispatchBlock(blk, turtle, listenerName);
 
                 const nextBlock = activity.blocks.blockList[actionBlk].connections[2];
@@ -1470,7 +1472,9 @@ function setupActionBlocks(activity) {
                     tur.singer.backward.pop();
                 } else {
                     if (nextBlock in tur.endOfClampSignals) {
-                        tur.endOfClampSignals[nextBlock].push(listenerName);
+                        if (!tur.endOfClampSignals[nextBlock].includes(listenerName)) {
+                            tur.endOfClampSignals[nextBlock].push(listenerName);
+                        }
                     } else {
                         tur.endOfClampSignals[nextBlock] = [listenerName];
                     }

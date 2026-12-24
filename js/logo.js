@@ -1203,13 +1203,14 @@ class Logo {
     }
 
     /**
-     * Unwind one visit to an exit, newest listener first. Each turtle has its
-     * own listener table, so the block ID identifies a clamp within this visit.
-     * Stop at a repeated block to leave the caller and everything below it queued.
+     * Unwind one visit to an exit, newest listener first. A supplied scope
+     * limits dispatch to signals owned by that execution. Without a scope,
+     * drain the pending signals at the exit.
      *
      * @param {Array} signals - Pending listener names at this exit.
      * @param {Object} stage - Event target for the run.
      * @param {Object} listeners - The current turtle's listeners, keyed by name.
+     * @param {Array|null} scopedSignals - Signals owned by this execution, if known.
      */
     static dispatchClampSignals(signals, stage, listeners, scopedSignals = null) {
         if (Array.isArray(scopedSignals)) {
@@ -1269,7 +1270,6 @@ class Logo {
             return listener(...args);
         };
 
-        wrappedListener.clampBlock = blk;
         this.setTurtleListener(turtle, listenerName, wrappedListener);
         return listenerName;
     }

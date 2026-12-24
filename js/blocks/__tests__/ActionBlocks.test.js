@@ -163,6 +163,9 @@ describe("ActionBlocks", () => {
             runFromBlock: jest.fn(),
             runFromBlockNow: jest.fn(),
             runCalculation: jest.fn(),
+            constructListenerName: jest.fn((prefix, blk, turtle) =>
+                [prefix, blk, turtle, logo.setDispatchBlock.mock.calls.length].join("_")
+            ),
             setDispatchBlock: jest.fn(),
             setTurtleListener: jest.fn(),
             actions: {},

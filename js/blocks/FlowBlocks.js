@@ -80,7 +80,7 @@ function setupFlowBlocks(activity) {
             const childFlowCount = 1;
 
             // Set up the listener for the backward block
-            const listenerName = "_backward_" + turtle + "_" + blk;
+            const listenerName = logo.constructListenerName("backward", blk, turtle);
             logo.setDispatchBlock(blk, turtle, listenerName);
 
             // Get the next block in the sequence
@@ -92,7 +92,9 @@ function setupFlowBlocks(activity) {
             } else {
                 // Register the listener for the end of the clamp
                 if (nextBlock in tur.endOfClampSignals) {
-                    tur.endOfClampSignals[nextBlock].push(listenerName);
+                    if (!tur.endOfClampSignals[nextBlock].includes(listenerName)) {
+                        tur.endOfClampSignals[nextBlock].push(listenerName);
+                    }
                 } else {
                     tur.endOfClampSignals[nextBlock] = [listenerName];
                 }
@@ -235,7 +237,6 @@ function setupFlowBlocks(activity) {
                 };
 
                 // Keep the outer call's connections until its own exit.
-                __listener.clampBlock = blk;
                 logo.setTurtleListener(turtle, listenerName, __listener);
 
                 logo.connectionStoreLock = true;
