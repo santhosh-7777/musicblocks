@@ -272,4 +272,55 @@ describe("nested clamps of the same kind", () => {
         // Tie must remain true inside inner, after inner exits, after mid exits, and only become false after outer exits
         expect(tieSnapshots).toEqual([true, true, true, false]);
     });
+
+    test("recursive execution closes all inner callbacks before outer callbacks", () => {
+        const events = [];
+        let depth = 0;
+        const recurse = flowBlock("recurse", [1, null], () => {
+            if (depth === 1) return [1, 1];
+            events.push("base");
+            return null;
+        });
+        const clamp = flowBlock(
+            "customclamp",
+            [0, 2, 3],
+            (args, l, t, blk) => {
+                const label = ++depth === 1 ? "outer" : "inner";
+                l.registerClampListener("first", blk, t, () => {
+                    events.push(`${label}:first`);
+                    depth--;
+                });
+                l.registerClampListener("second", blk, t, () => {
+                    events.push(`${label}:second`);
+                });
+                return [args[0], 1];
+            },
+            1
+        );
+        const blocks = [
+            flowBlock("start", [null, 1]),
+            clamp,
+            recurse,
+            flowBlock("hidden", [1, 4]),
+            flowBlock("probe", [3, null], () => {
+                events.push(`after:${depth}`);
+                return null;
+            })
+        ];
+        logo.blockList = blocks;
+        logo.activity.blocks.blockList = blocks;
+        logo.runFromBlockNow(logo, 0, 0, 1, null);
+
+        expect(events).toEqual([
+            "base",
+            "inner:second",
+            "inner:first",
+            "after:1",
+            "outer:second",
+            "outer:first",
+            "after:0"
+        ]);
+        expect(turtle.endOfClampSignals[3]).toEqual([]);
+        expect(Object.keys(turtle.listeners)).toEqual([]);
+    });
 });
