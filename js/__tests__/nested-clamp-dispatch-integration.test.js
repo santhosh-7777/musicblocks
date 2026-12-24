@@ -71,6 +71,7 @@ function createTurtle() {
         queue: [],
         parentFlowQueue: [],
         listeners: {},
+        butNotThese: {},
         endOfClampSignals: {}
     };
 }
