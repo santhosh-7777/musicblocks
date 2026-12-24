@@ -963,7 +963,8 @@ describe("Logo step", () => {
             {
                 blk: 12,
                 isflow: 1,
-                receivedArg: "test-arg"
+                receivedArg: "test-arg",
+                clampSignals: null
             }
         ]);
     });
@@ -971,7 +972,7 @@ describe("Logo step", () => {
     test("pools and recycles stepQueue item objects in TURTLESTEP mode", () => {
         Logo._stepItemPool = [];
         const item1 = Logo._obtainStepItem(1, 1, "arg");
-        expect(item1).toEqual({ blk: 1, isflow: 1, receivedArg: "arg" });
+        expect(item1).toEqual({ blk: 1, isflow: 1, receivedArg: "arg", clampSignals: null });
 
         Logo._recycleStepItem(item1);
         expect(Logo._stepItemPool.length).toBe(1);
