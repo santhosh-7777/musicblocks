@@ -324,4 +324,105 @@ describe("nested clamps of the same kind", () => {
         expect(turtle.endOfClampSignals[3]).toEqual([]);
         expect(Object.keys(turtle.listeners)).toEqual([]);
     });
+
+    test("step mode preserves recursive clamp execution ownership", () => {
+        const events = [];
+        let depth = 0;
+        const recurse = flowBlock("recurse", [1, null], () => {
+            if (depth === 1) return [1, 1];
+            events.push("base");
+            return null;
+        });
+        const clamp = flowBlock(
+            "customclamp",
+            [0, 2, 3],
+            (args, l, t, blk) => {
+                const label = ++depth === 1 ? "outer" : "inner";
+                l.registerClampListener("first", blk, t, () => {
+                    events.push(`${label}:first`);
+                    depth--;
+                });
+                l.registerClampListener("second", blk, t, () => {
+                    events.push(`${label}:second`);
+                });
+                return [args[0], 1];
+            },
+            1
+        );
+        const blocks = [
+            flowBlock("start", [null, 1]),
+            clamp,
+            recurse,
+            flowBlock("hidden", [1, 4]),
+            flowBlock("probe", [3, null], () => {
+                events.push(`after:${depth}`);
+                return null;
+            })
+        ];
+        logo.blockList = blocks;
+        logo.activity.blocks.blockList = blocks;
+        logo.turtleDelay = TURTLESTEP;
+        turtle.waitTime = 0;
+        logo.runFromBlockNow(logo, 0, 0, 0, null);
+        for (let i = 0; i < 30 && logo.stepQueue[0]?.length; i++) {
+            logo.step();
+        }
+        expect(logo.stepQueue[0] || []).toEqual([]);
+
+        expect(events).toEqual([
+            "base",
+            "inner:second",
+            "inner:first",
+            "after:1",
+            "outer:second",
+            "outer:first",
+            "after:0"
+        ]);
+        expect(turtle.endOfClampSignals[3]).toEqual([]);
+        expect(Object.keys(turtle.listeners)).toEqual([]);
+    });
+
+    test("early return closes only the returning action's clamp callbacks", () => {
+        const events = [];
+        const clamp = (parent, child, next, label) =>
+            flowBlock(
+                "customclamp",
+                [parent, child, next],
+                (args, l, t, blk) => {
+                    l.registerClampListener("first", blk, t, () => events.push(`${label}:first`));
+                    l.registerClampListener("second", blk, t, () => events.push(`${label}:second`));
+                    return [args[0], 1];
+                },
+                1
+            );
+        const blocks = [
+            clamp(null, 1, 7, "outer"),
+            flowBlock("do", [0, 6], () => [2, 1]),
+            clamp(1, 3, 4, "inner"),
+            flowBlock("return", [2, null], () => [null, 0, true]),
+            flowBlock("hidden", [2, 5]),
+            flowBlock("probe", [4, null], () => events.push("unexpected")),
+            flowBlock("probe", [1, null], () => {
+                events.push("caller");
+                return null;
+            }),
+            flowBlock("hidden", [0, 8]),
+            flowBlock("probe", [7, null], () => {
+                events.push("done");
+                return null;
+            })
+        ];
+        logo.blockList = blocks;
+        logo.activity.blocks.blockList = blocks;
+        logo.runFromBlockNow(logo, 0, 0, 1, null);
+        expect(events).toEqual([
+            "inner:second",
+            "inner:first",
+            "caller",
+            "outer:second",
+            "outer:first",
+            "done"
+        ]);
+        expect(Object.keys(turtle.listeners)).toEqual([]);
+    });
 });
