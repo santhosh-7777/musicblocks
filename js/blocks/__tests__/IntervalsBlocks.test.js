@@ -1010,16 +1010,31 @@ describe("setupIntervalsBlocks", () => {
                 Array.from({ length: 3 }, () => [0, 0])
             ]);
 
+            const outerExit = { blk: 2, clampSignals: null };
+            const innerExit = { blk: 2, clampSignals: null };
+            turtleState._currentClampQueue = outerExit;
             createdBlocks.arpeggio.flow(["outer", 1], logo, 0, 0, "arg");
+            turtleState._currentClampQueue = innerExit;
             createdBlocks.arpeggio.flow(["major", 1], logo, 0, 0, "arg");
             const signals = turtleState.endOfClampSignals[2];
             expect(turtleState.singer.duplicateFactor).toBe(6);
 
-            Logo.dispatchClampSignals(signals, logo.stage, turtleState.listeners);
+            turtleState._currentClampQueue = null;
+            Logo.dispatchClampSignals(
+                signals,
+                logo.stage,
+                turtleState.listeners,
+                innerExit.clampSignals
+            );
             expect(turtleState.singer.duplicateFactor).toBe(3);
             expect(signals).toHaveLength(1);
 
-            Logo.dispatchClampSignals(signals, logo.stage, turtleState.listeners);
+            Logo.dispatchClampSignals(
+                signals,
+                logo.stage,
+                turtleState.listeners,
+                outerExit.clampSignals
+            );
             expect(turtleState.singer.duplicateFactor).toBe(1);
             expect(signals).toHaveLength(0);
         });

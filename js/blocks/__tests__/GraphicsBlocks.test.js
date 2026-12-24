@@ -1061,12 +1061,16 @@ describe("GraphicsBlocks", () => {
                 realTurtle.painter._wrapStack = [];
 
                 // Outer activation of blk 10 ("on")
+                const outerExit = { blk: 11, clampSignals: null };
+                const innerExit = { blk: 11, clampSignals: null };
+                realTurtle._currentClampQueue = outerExit;
                 block.flow(["on", 2], logo, 0, 10);
                 expect(realTurtle.painter.wrap).toBe(true);
                 const outerName = realTurtle.endOfClampSignals[11].slice(-1)[0];
                 expect(realTurtle.listeners[outerName]).toEqual(expect.any(Function));
 
                 // Recursive activation of the same blk 10 ("off") before outer completes
+                realTurtle._currentClampQueue = innerExit;
                 block.flow(["off", 2], logo, 0, 10);
                 expect(realTurtle.painter.wrap).toBe(false);
                 const innerName = realTurtle.endOfClampSignals[11].slice(-1)[0];
@@ -1076,14 +1080,25 @@ describe("GraphicsBlocks", () => {
 
                 // Inner completion pops outer's active "on" state
                 const signals = realTurtle.endOfClampSignals[11];
-                Logo.dispatchClampSignals(signals, stage, realTurtle.listeners);
+                realTurtle._currentClampQueue = null;
+                Logo.dispatchClampSignals(
+                    signals,
+                    stage,
+                    realTurtle.listeners,
+                    innerExit.clampSignals
+                );
                 expect(signals).toEqual([outerName]);
                 expect(realTurtle.listeners[innerName]).toBeUndefined();
                 expect(realTurtle.listeners[outerName]).toEqual(expect.any(Function));
                 expect(realTurtle.painter.wrap).toBe(true);
 
                 // Outer completion pops the original baseline
-                Logo.dispatchClampSignals(signals, stage, realTurtle.listeners);
+                Logo.dispatchClampSignals(
+                    signals,
+                    stage,
+                    realTurtle.listeners,
+                    outerExit.clampSignals
+                );
                 expect(signals).toEqual([]);
                 expect(realTurtle.listeners[outerName]).toBeUndefined();
                 expect(realTurtle.painter.wrap).toBe(baseline);
@@ -1097,15 +1112,20 @@ describe("GraphicsBlocks", () => {
             const block = new activity.blocks.wrap();
 
             realTurtle.painter.wrap = false;
+            const outerExit = { blk: 11, clampSignals: null };
+            const innerExit = { blk: 11, clampSignals: null };
+            realTurtle._currentClampQueue = outerExit;
             block.flow(["on", 2], logo, 0, 10);
+            realTurtle._currentClampQueue = innerExit;
             block.flow(["on", 2], logo, 0, 10);
             expect(realTurtle.painter.wrap).toBe(true);
 
             const signals = realTurtle.endOfClampSignals[11];
-            Logo.dispatchClampSignals(signals, stage, realTurtle.listeners);
+            realTurtle._currentClampQueue = null;
+            Logo.dispatchClampSignals(signals, stage, realTurtle.listeners, innerExit.clampSignals);
             expect(realTurtle.painter.wrap).toBe(true);
 
-            Logo.dispatchClampSignals(signals, stage, realTurtle.listeners);
+            Logo.dispatchClampSignals(signals, stage, realTurtle.listeners, outerExit.clampSignals);
             expect(realTurtle.painter.wrap).toBe(false);
             expect(realTurtle.painter._wrapStack).toEqual([]);
         });

@@ -1223,15 +1223,10 @@ class Logo {
             }
             return;
         }
-        let dispatched;
+
         while (signals.length > 0) {
             const signal = signals[signals.length - 1];
-            const block = listeners?.[signal]?.clampBlock;
-            if (block !== undefined) {
-                if (!dispatched) dispatched = new Set();
-                if (dispatched.has(block)) break;
-                dispatched.add(block);
-            }
+
             signals.pop();
             if (signal !== null && signal !== undefined && stage) stage.dispatchEvent(signal);
         }
@@ -3346,7 +3341,7 @@ class Logo {
                                         tur.endOfClampSignals[popped.blk],
                                         logo.stage,
                                         tur.listeners,
-                                        popped.clampSignals
+                                        popped.clampSignals ?? []
                                     );
                                 }
                                 Queue.recycle(popped);

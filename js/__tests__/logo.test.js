@@ -1544,18 +1544,32 @@ describe("Logo registerClampListener", () => {
         const calls = [];
         const names = {};
         activity.stage.dispatchEvent.mockImplementation(name => turtle.listeners[name]());
+        const outerExit = new Queue(2, 1, 0, null);
+        const innerExit = new Queue(2, 1, 0, null);
         for (const label of order) {
+            turtle._currentClampQueue = first.includes(label) ? innerExit : outerExit;
             const [prefix, block] = label === "other" ? ["volume", 1] : ["skip", 0];
             names[label] = logo.registerClampListener(prefix, block, 0, () => calls.push(label));
         }
 
+        turtle._currentClampQueue = null;
         const signals = turtle.endOfClampSignals[2];
-        Logo.dispatchClampSignals(signals, activity.stage, turtle.listeners);
+        Logo.dispatchClampSignals(
+            signals,
+            activity.stage,
+            turtle.listeners,
+            innerExit.clampSignals
+        );
         expect(calls).toEqual(first);
         expect(signals).toEqual(pending.map(label => names[label]));
         expect(Object.keys(turtle.listeners)).toEqual(signals);
 
-        Logo.dispatchClampSignals(signals, activity.stage, turtle.listeners);
+        Logo.dispatchClampSignals(
+            signals,
+            activity.stage,
+            turtle.listeners,
+            outerExit.clampSignals
+        );
         expect(calls).toEqual([...order].reverse());
         expect(signals).toEqual([]);
         expect(turtle.listeners).toEqual({});
@@ -1571,10 +1585,13 @@ describe("Logo registerClampListener", () => {
     test("Break leaves the caller's clamp active when a loop discards the inner exit", () => {
         logo.blockList[1] = { name: "repeat", connections: [null, null, 0, null] };
         turtle.queue = [new Queue(0, 1, 1, null), new Queue(2, 1, 0, null)];
+        turtle._currentClampQueue = new Queue(2, 1, 0, null);
         const outer = logo.registerClampListener("example", 0, 0, jest.fn());
+        turtle._currentClampQueue = turtle.queue[1];
         const inner = logo.registerClampListener("example", 0, 0, jest.fn());
         activity.stage.dispatchEvent.mockImplementation(name => turtle.listeners[name]());
 
+        turtle._currentClampQueue = null;
         logo.doBreak(turtle);
 
         expect(activity.stage.dispatchEvent.mock.calls).toEqual([[inner]]);
@@ -6968,12 +6985,19 @@ describe("Logo.processSpeak", () => {
             const caller = makeFlowBlock("print");
             logo.blockList = [ret, end, caller, { name: "clamp", connections: [null, 0, 1] }];
             const tur = logo.turtles.ithTurtle(0);
-            tur.queue = [new Queue(1, 1, null, null), new Queue(2, 1, null, null)];
+            tur.queue = [
+                new Queue(1, 1, null, null),
+                new Queue(2, 1, null, null),
+                new Queue(1, 1, null, null)
+            ];
             tur.actionBoundaries = [2];
             const calls = [];
             logo.stage.dispatchEvent.mockImplementation(name => tur.listeners[name]());
+            tur._currentClampQueue = tur.queue[0];
             logo.registerClampListener("example", 3, 0, () => calls.push("outer"));
+            tur._currentClampQueue = tur.queue[2];
             logo.registerClampListener("example", 3, 0, () => calls.push("inner"));
+            tur._currentClampQueue = null;
             caller.protoblock.flow = jest.fn(() => {
                 calls.push("caller");
             });
