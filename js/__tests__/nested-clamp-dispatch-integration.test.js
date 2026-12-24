@@ -495,4 +495,76 @@ describe("nested clamps of the same kind", () => {
         expect(turtle.delayParameters).toBeNull();
         expect(turtle.delayTimeout).toBeNull();
     });
+
+    test("legacy and helper registrations share the execution exit", () => {
+        const events = [];
+        const blocks = [
+            flowBlock("start", [null, 1]),
+            flowBlock(
+                "customclamp",
+                [0, 2, 3],
+                (args, l, t, blk) => {
+                    l.setDispatchBlock(blk, t, "legacy");
+                    l.setTurtleListener(t, "legacy", () => events.push("legacy"));
+                    l.registerClampListener("helper", blk, t, () => events.push("helper"));
+                    return [args[0], 1];
+                },
+                1
+            ),
+            flowBlock("body", [1, null], () => events.push("body") && null),
+            flowBlock("hidden", [1, 4]),
+            flowBlock("probe", [3, null], () => events.push("after") && null)
+        ];
+        logo.blockList = blocks;
+        logo.activity.blocks.blockList = blocks;
+        logo.runFromBlockNow(logo, 0, 0, 1, null);
+        expect(events).toEqual(["body", "helper", "legacy", "after"]);
+        expect(turtle.endOfClampSignals[3]).toEqual([]);
+    });
+
+    test("backward registration selects the preceding exit when reversing flow", () => {
+        const blocks = [
+            flowBlock("backward", [null, 1, 3]),
+            flowBlock("customclamp", [0, 2, 3]),
+            flowBlock("body", [1, null]),
+            flowBlock("hidden", [1, null])
+        ];
+        logo.blockList = blocks;
+        logo.activity.blocks.blockList = blocks;
+        turtle.singer.backward = [0];
+        logo.activity.blocks.sameGeneration.mockReturnValue(true);
+        const callback = jest.fn();
+        const name = logo.registerClampListener("reverse", 1, 0, callback);
+        expect(turtle.endOfClampSignals[0]).toEqual([name]);
+        Logo.dispatchClampSignals(turtle.endOfClampSignals[0], logo.stage, turtle.listeners);
+        expect(callback).toHaveBeenCalledTimes(1);
+        expect(turtle.listeners[name]).toBeUndefined();
+    });
+
+    test("stopping clears pending helper callbacks before a fresh execution", () => {
+        const blocks = [
+            flowBlock("customclamp", [null, 1, 2]),
+            flowBlock("body", [0, null]),
+            flowBlock("hidden", [0, null])
+        ];
+        logo.blockList = blocks;
+        logo.activity.blocks.blockList = blocks;
+        turtle.singer.dropPendingNotes = jest.fn();
+        turtle.delayTimeout = null;
+        turtle._transportEventId = null;
+        turtle.runGeneration = 0;
+        turtle.running = false;
+        const old = jest.fn();
+        const fresh = jest.fn();
+        const oldName = logo.registerClampListener("stop", 0, 0, old);
+        logo.stopTurtleRun(0);
+        expect(old).toHaveBeenCalledTimes(1);
+        expect(turtle.listeners[oldName]).toBeUndefined();
+        expect(turtle.endOfClampSignals).toEqual({});
+        const newName = logo.registerClampListener("stop", 0, 0, fresh);
+        expect(newName).not.toBe(oldName);
+        Logo.dispatchClampSignals(turtle.endOfClampSignals[2], logo.stage, turtle.listeners);
+        expect(fresh).toHaveBeenCalledTimes(1);
+        expect(old).toHaveBeenCalledTimes(1);
+    });
 });
