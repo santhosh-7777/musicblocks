@@ -63,4 +63,14 @@ describe("Execution-scoped clamp dispatch", () => {
         expect(reused.clampSignals).toBeNull();
         Logo._recycleStepItem(reused);
     });
+
+    test("scoped dispatch leaves a legacy signal for its own exit", () => {
+        const signals = ["legacy", "owned"];
+        const stage = { dispatchEvent: jest.fn() };
+        Logo.dispatchClampSignals(signals, stage, {}, ["owned"]);
+        expect(signals).toEqual(["legacy"]);
+        Logo.dispatchClampSignals(signals, stage, {});
+        expect(stage.dispatchEvent.mock.calls).toEqual([["owned"], ["legacy"]]);
+        expect(signals).toEqual([]);
+    });
 });
