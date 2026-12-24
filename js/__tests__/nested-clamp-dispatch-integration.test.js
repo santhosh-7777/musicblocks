@@ -425,4 +425,74 @@ describe("nested clamps of the same kind", () => {
         ]);
         expect(Object.keys(turtle.listeners)).toEqual([]);
     });
+
+    test("notation export preserves recursive clamp execution ownership", () => {
+        const events = [];
+        let depth = 0;
+        const recurse = flowBlock("recurse", [1, null], () => {
+            if (depth === 1) return [1, 1];
+            events.push("base");
+            return null;
+        });
+        const clamp = flowBlock(
+            "customclamp",
+            [0, 2, 3],
+            (args, l, t, blk) => {
+                const label = ++depth === 1 ? "outer" : "inner";
+                l.registerClampListener("first", blk, t, () => {
+                    events.push(`${label}:first`);
+                    depth--;
+                });
+                l.registerClampListener("second", blk, t, () => {
+                    events.push(`${label}:second`);
+                });
+                return [args[0], 1];
+            },
+            1
+        );
+        const blocks = [
+            flowBlock("start", [null, 1]),
+            clamp,
+            recurse,
+            flowBlock("hidden", [1, 4]),
+            flowBlock("probe", [3, null], () => {
+                events.push(`after:${depth}`);
+                return null;
+            })
+        ];
+        logo.blockList = blocks;
+        logo.activity.blocks.blockList = blocks;
+        logo.runningLilypond = true;
+        turtle.waitTime = 0;
+        turtle.singer.turtleTime = 0;
+        logo._resetExportSteps();
+        logo._exportStepsPending = true;
+        logo.runFromBlock(logo, 0, 0, 0, null);
+        logo._runExportSteps();
+        expect(logo._exportSteps).toEqual([]);
+
+        expect(events).toEqual([
+            "base",
+            "inner:second",
+            "inner:first",
+            "after:1",
+            "outer:second",
+            "outer:first",
+            "after:0"
+        ]);
+        expect(turtle.endOfClampSignals[3]).toEqual([]);
+        expect(Object.keys(turtle.listeners)).toEqual([]);
+    });
+
+    test("resuming a delayed block forwards its execution scope", () => {
+        const scope = ["inner"];
+        turtle.delayTimeout = 123;
+        turtle.delayParameters = { blk: 4, flow: 0, arg: null, clampSignals: scope };
+        jest.spyOn(logo._timerManager, "clearTimeout").mockImplementation(() => {});
+        const run = jest.spyOn(logo, "runFromBlockNow").mockImplementation(() => {});
+        logo.clearTurtleRun(0);
+        expect(run).toHaveBeenCalledWith(logo, 0, 4, 0, null, undefined, scope);
+        expect(turtle.delayParameters).toBeNull();
+        expect(turtle.delayTimeout).toBeNull();
+    });
 });
